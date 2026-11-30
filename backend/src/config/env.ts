@@ -47,6 +47,8 @@ function buildEnv() {
       serviceRoleKey: str(get('SUPABASE_SERVICE_ROLE_KEY')),
     },
 
+    contactEmail: str(get('PUBLIC_CONTACT_EMAIL'), 'cooperativemgmt@aol.com'),
+
     resend: {
       apiKey: str(get('RESEND_API_KEY')),
       fromEmail: str(get('RESEND_FROM_EMAIL')),
