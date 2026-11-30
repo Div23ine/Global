@@ -9,9 +9,47 @@ import { markRead } from '../services/notifications.service';
 import { notifyAdminsByEmail } from '../services/admin-gmail.service';
 import { parsePagination, pageMeta } from '../utils/pagination';
 import { badRequest, ok } from '../utils/httpError';
+import { env } from '../config/env';
+import { sendEmail } from '../services/resend.service';
 
 export const notificationsRouter = Router();
 export const supportRouter = Router();
+export const publicContactRouter = Router();
+
+const publicContactSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  email: z.string().trim().email().max(160),
+  topic: z.enum(['General question', 'Accounts and currencies', 'Deposits', 'Security', 'Partnerships']),
+  message: z.string().trim().min(1).max(4000),
+}).strict();
+
+function escapeContactHtml(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/\"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+publicContactRouter.post('/contact', supportLimiter, validate(publicContactSchema), async (req, res, next) => {
+  try {
+    const { name, email, topic, message } = req.body as z.infer<typeof publicContactSchema>;
+    const safeName = escapeContactHtml(name);
+    const safeEmail = escapeContactHtml(email);
+    const safeTopic = escapeContactHtml(topic);
+    const safeMessage = escapeContactHtml(message).replace(/\\n/g, '<br>');
+    const sent = await sendEmail({
+      to: env.contactEmail,
+      subject: `Website enquiry: ${topic}`,
+      html: `<h2>New website enquiry</h2><p><strong>Name:</strong> ${safeName}</p><p><strong>Reply email:</strong> ${safeEmail}</p><p><strong>Topic:</strong> ${safeTopic}</p><p><strong>Message:</strong><br>${safeMessage}</p>`,
+      text: `New website enquiry\\nName: ${name}\\nReply email: ${email}\\nTopic: ${topic}\\n\\nMessage:\\n${message}`,
+      replyTo: email,
+      tags: [{ name: 'category', value: 'public_contact' }],
+    });
+    if (!sent.ok) {
+      res.status(503).json({ success: false, message: 'We could not send your message right now. Please call or message us instead.' });
+      return;
+    }
+    res.status(200).json({ success: true, message: 'Your message has been sent successfully.' });
+  } catch (err) { next(err); }
+});
 
 notificationsRouter.use('/notifications', requireAuth);
 
