@@ -148,14 +148,14 @@
         if (status) { status.hidden = false; status.textContent = 'Complete your name, a valid email address and message before continuing.'; }
         return;
       }
-      if (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email)) {
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
         if (status) { status.hidden = false; status.textContent = 'Enter a valid email address.'; }
         return;
       }
       var submit = form.querySelector('button[type="submit"]');
       if (submit) { submit.disabled = true; submit.textContent = 'Sending…'; }
       if (status) { status.hidden = false; status.textContent = 'Sending your message…'; }
-      fetch(MG.config.API_BASE_URL.replace(/\\/$/, '') + '/contact', {
+      fetch(MG.config.API_BASE_URL.replace(/\/+$/, '') + '/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
