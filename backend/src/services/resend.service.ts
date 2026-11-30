@@ -11,6 +11,7 @@ export interface EmailPayload {
   subject: string;
   html: string;
   text?: string;
+  replyTo?: string;
   tags?: { name: string; value: string }[];
 }
 
@@ -35,6 +36,7 @@ export async function sendEmail(payload: EmailPayload): Promise<{ ok: boolean; i
         subject: payload.subject,
         html: payload.html,
         text: payload.text,
+        reply_to: payload.replyTo,
         tags: payload.tags,
       }),
     });
