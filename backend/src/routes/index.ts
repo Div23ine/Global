@@ -7,7 +7,7 @@ import { accountsRouter } from './accounts.routes';
 import { depositsRouter, paymentsWebhookRouter } from './deposits.routes';
 import { transactionsRouter } from './transactions.routes';
 import { statementsRouter } from './statements.routes';
-import { notificationsRouter, supportRouter } from './notifications.routes';
+import { notificationsRouter, supportRouter, publicContactRouter } from './notifications.routes';
 import { adminRouter } from './admin.routes';
 
 export const api = Router();
@@ -18,6 +18,7 @@ api.use('/', accountsRouter);
 api.use('/', depositsRouter);
 api.use('/', transactionsRouter);
 api.use('/', statementsRouter);
+api.use('/', publicContactRouter);
 api.use('/', notificationsRouter);
 api.use('/', supportRouter);
 api.use('/', adminRouter);
