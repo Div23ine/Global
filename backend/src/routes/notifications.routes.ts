@@ -39,7 +39,7 @@ publicContactRouter.post('/contact', supportLimiter, validate(publicContactSchem
       to: env.contactEmail,
       subject: `Website enquiry: ${topic}`,
       html: `<h2>New website enquiry</h2><p><strong>Name:</strong> ${safeName}</p><p><strong>Reply email:</strong> ${safeEmail}</p><p><strong>Topic:</strong> ${safeTopic}</p><p><strong>Message:</strong><br>${safeMessage}</p>`,
-      text: `New website enquiry\\nName: ${name}\\nReply email: ${email}\\nTopic: ${topic}\\n\\nMessage:\\n${message}`,
+      text: `New website enquiry\nName: ${name}\nReply email: ${email}\nTopic: ${topic}\n\nMessage:\n${message}`,
       replyTo: email,
       tags: [{ name: 'category', value: 'public_contact' }],
     });
