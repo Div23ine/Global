@@ -34,7 +34,7 @@ publicContactRouter.post('/contact', supportLimiter, validate(publicContactSchem
     const safeName = escapeContactHtml(name);
     const safeEmail = escapeContactHtml(email);
     const safeTopic = escapeContactHtml(topic);
-    const safeMessage = escapeContactHtml(message).replace(/\\n/g, '<br>');
+    const safeMessage = escapeContactHtml(message).replace(/\r?\n/g, '<br>');
     const sent = await sendEmail({
       to: env.contactEmail,
       subject: `Website enquiry: ${topic}`,
