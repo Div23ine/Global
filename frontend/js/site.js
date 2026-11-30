@@ -152,10 +152,29 @@
         if (status) { status.hidden = false; status.textContent = 'Enter a valid email address.'; }
         return;
       }
-      if (status) {
-        status.hidden = false;
-        status.textContent = 'Your message is valid, but this public form is not connected to a delivery service yet. Nothing has been sent.';
-      }
+      var submit = form.querySelector('button[type="submit"]');
+      if (submit) { submit.disabled = true; submit.textContent = 'Sending…'; }
+      if (status) { status.hidden = false; status.textContent = 'Sending your message…'; }
+      fetch(MG.config.API_BASE_URL.replace(/\\/$/, '') + '/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: name,
+          email: email,
+          topic: String(form.elements.topic.value || 'General question'),
+          message: message
+        })
+      }).then(function (response) {
+        return response.json().catch(function () { return {}; }).then(function (data) {
+          if (!response.ok || !data.success) throw new Error(data.message || 'Message could not be sent.');
+          if (status) { status.hidden = false; status.textContent = 'Your message has been sent successfully. We will reply to the email address you provided.'; }
+          form.reset();
+        });
+      }).catch(function (error) {
+        if (status) { status.hidden = false; status.textContent = error.message || 'We could not send your message. Please call or message us directly.'; }
+      }).finally(function () {
+        if (submit) { submit.disabled = false; submit.textContent = 'Send message'; }
+      });
     });
   }
 
