@@ -49,23 +49,57 @@ profileRouter.patch('/profile', validate(patchSchema), async (req, res, next) =>
     // full_name is recomputed from the STORED parts plus the patched parts, so
     // a partial patch never erases or stales the unpatched half (audit F-7).
     const subject = subjectUserId(req);
+    let authMetadataBefore: Record<string, unknown> | null = null;
+    let supabaseUserId: string | null = null;
     if (req.body.firstName !== undefined || req.body.lastName !== undefined) {
-      const { data: cur } = await db.from('profiles')
-        .select('first_name, last_name').eq('id', subject).maybeSingle();
-      patch.full_name = computeFullName(cur ?? null, {
+      const { data: cur, error: currentError } = await db.from('profiles')
+        .select('first_name, last_name, supabase_user_id').eq('id', subject).maybeSingle();
+      if (currentError) throw new Error(currentError.message);
+      if (!cur) throw notFound('Profile not found.');
+      patch.full_name = computeFullName(cur, {
         firstName: req.body.firstName,
         lastName: req.body.lastName,
       });
       if (req.body.firstName !== undefined) patch.first_name = req.body.firstName;
       if (req.body.lastName !== undefined) patch.last_name = req.body.lastName;
+
+      // Keep the profile record and Supabase Auth identity in sync. The Auth
+      // metadata is also used by the application shell and refreshed sessions.
+      supabaseUserId = String(cur.supabase_user_id || req.auth!.supabaseUserId);
+      const { data: authResult, error: authReadError } =
+        await db.auth.admin.getUserById(supabaseUserId);
+      if (authReadError || !authResult.user) {
+        throw new Error(authReadError?.message || 'Could not load the account identity.');
+      }
+      authMetadataBefore = { ...(authResult.user.user_metadata || {}) };
+      const firstName = String(patch.first_name ?? cur.first_name ?? '');
+      const lastName = String(patch.last_name ?? cur.last_name ?? '');
+      const fullName = String(patch.full_name);
+      const { error: authUpdateError } = await db.auth.admin.updateUserById(supabaseUserId, {
+        user_metadata: {
+          ...authMetadataBefore,
+          first_name: firstName,
+          last_name: lastName,
+          full_name: fullName,
+          name: fullName,
+        },
+      });
+      if (authUpdateError) throw new Error(authUpdateError.message);
     }
     if (req.body.phone !== undefined) patch.phone = req.body.phone;
     if (req.body.prefs !== undefined) {
       const { data: current } = await db.from('profiles').select('prefs').eq('id', subjectUserId(req)).single();
       patch.prefs = { ...(current?.prefs as object ?? {}), ...req.body.prefs };
     }
-    const { data, error } = await db.from('profiles').update(patch).eq('id', subjectUserId(req)).select('*').single();
-    if (error) throw new Error(error.message);
+    const { data, error } = await db.from('profiles').update(patch).eq('id', subject).select('*').single();
+    if (error) {
+      // Best-effort compensation keeps Auth metadata from drifting if the
+      // profile write fails after the Auth update succeeds.
+      if (supabaseUserId && authMetadataBefore) {
+        await db.auth.admin.updateUserById(supabaseUserId, { user_metadata: authMetadataBefore });
+      }
+      throw new Error(error.message);
+    }
     await auditAllowed(actorUserId(req), 'profile.update', { type: 'profile', id: subjectUserId(req) },
       { fields: Object.keys(req.body) }, { ip: req.ip, userAgent: req.get('user-agent') });
     ok(res, data, 'Profile updated');
