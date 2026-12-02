@@ -32,9 +32,18 @@
       if (form.phone !== (p.phone || '')) patch.phone = form.phone || null;
       if (Object.keys(patch).length === 0) { setBusy(false); MG.util.toast('Nothing to update.', 'info'); return; }
       MG.api.updateProfile(patch).then(function () {
+        // Refresh the cookie-backed Auth session so the app shell receives the
+        // new Supabase user_metadata name, then reload the profile view.
+        return MG.auth.refresh().then(function (refreshed) {
+          if (!refreshed) throw new Error('Profile saved, but the session could not refresh. Please sign in again.');
+          setBusy(false);
+          MG.util.toast('Profile updated.', 'ok');
+          window.location.reload();
+        });
+      }).catch(function (err) {
         setBusy(false);
-        MG.util.toast('Profile updated.', 'ok');
-      }).catch(function (err) { setBusy(false); MG.util.toast(MG.util.errMessage(err), 'err'); });
+        MG.util.toast(MG.util.errMessage(err), 'err');
+      });
     }
 
     return h('div', { className: 'view-stack' },
