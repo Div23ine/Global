@@ -69,11 +69,12 @@
     });
   }
 
-  function requestOtp(email, shouldCreateUser, metadata) {
+  function requestOtp(email, shouldCreateUser, metadata, context) {
     return ensureCsrf().then(function () {
       return asResult(MG.http.post('/auth/otp', {
         email: String(email || '').trim().toLowerCase(),
         shouldCreateUser: shouldCreateUser === true,
+        context: context || 'customer',
         ...(metadata ? { data: metadata } : {}),
       }));
     });
@@ -144,7 +145,7 @@
     },
 
     signInAdmin: function (email) {
-      return requestOtp(email, false);
+      return requestOtp(email, false, undefined, 'admin');
     },
 
     verifyAdminOtp: function (email, token) {
@@ -152,6 +153,7 @@
         return MG.http.post('/auth/verify-otp', {
           email: String(email || '').trim().toLowerCase(),
           token: String(token || '').replace(/\s+/g, ''),
+          context: 'admin',
         });
       }).then(function (result) {
         customerOtpPending = false;
@@ -168,6 +170,7 @@
         return MG.http.post('/auth/verify-otp', {
           email: normalizedEmail,
           token: String(token || '').replace(/\s+/g, ''),
+          context: 'customer',
           ...(password ? { password: password } : {}),
         });
       }).then(function (result) {
