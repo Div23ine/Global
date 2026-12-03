@@ -19,7 +19,7 @@ INSERT INTO public.auth_email_reservations
   (email_normalized, owner_user_id, status, expires_at, activated_at)
 SELECT lower(trim(u.email)), u.id, 'active', NULL, now()
   FROM auth.users AS u
- WHERE u.email IS NOT NULL AND trim(u.email) <> ''
+ WHERE u.email IS NOT NULL AND trim(u.email) <> '' AND u.email_confirmed_at IS NOT NULL
 ON CONFLICT (email_normalized) DO NOTHING;
 
 ALTER TABLE public.auth_email_reservations ENABLE ROW LEVEL SECURITY;
@@ -47,16 +47,45 @@ BEGIN
   IF TG_OP = 'UPDATE' THEN
     v_old_email := lower(trim(COALESCE(OLD.email, '')));
     IF v_old_email = v_email THEN
+      -- A newly verified signup needs its email reserved now, not while it
+      -- is still unverified. This also repairs any missing current reservation.
+      IF NEW.email_confirmed_at IS NOT NULL THEN
+        SELECT owner_user_id, status, expires_at
+          INTO v_owner, v_status, v_expiry
+          FROM public.auth_email_reservations
+         WHERE email_normalized = v_email
+         FOR UPDATE;
+        IF FOUND AND v_owner <> NEW.id
+           AND (v_status = 'active' OR (v_status = 'pending' AND v_expiry > now())) THEN
+          RAISE EXCEPTION 'AUTH_EMAIL_RESERVED';
+        END IF;
+        INSERT INTO public.auth_email_reservations
+          (email_normalized, owner_user_id, status, expires_at, activated_at)
+        VALUES (v_email, NEW.id, 'active', NULL, now())
+        ON CONFLICT (email_normalized) DO UPDATE
+          SET owner_user_id = EXCLUDED.owner_user_id,
+              status = 'active',
+              expires_at = NULL,
+              activated_at = now()
+          WHERE public.auth_email_reservations.owner_user_id = EXCLUDED.owner_user_id
+             OR (public.auth_email_reservations.status = 'pending'
+                 AND public.auth_email_reservations.expires_at <= now());
+        SELECT owner_user_id INTO v_owner
+          FROM public.auth_email_reservations
+         WHERE email_normalized = v_email;
+        IF v_owner IS DISTINCT FROM NEW.id THEN
+          RAISE EXCEPTION 'AUTH_EMAIL_RESERVED';
+        END IF;
+      END IF;
       RETURN NEW;
     END IF;
 
-    -- The previous address remains permanently owned by this Auth identity.
-    IF v_old_email <> '' THEN
+    -- The previous verified address remains permanently owned by this identity.
+    IF OLD.email_confirmed_at IS NOT NULL AND v_old_email <> '' THEN
       INSERT INTO public.auth_email_reservations
         (email_normalized, owner_user_id, status, expires_at, activated_at)
       VALUES (v_old_email, OLD.id, 'active', NULL, now())
       ON CONFLICT (email_normalized) DO NOTHING;
-
       SELECT owner_user_id INTO v_owner
         FROM public.auth_email_reservations
        WHERE email_normalized = v_old_email;
@@ -75,6 +104,13 @@ BEGIN
   IF FOUND AND v_owner <> NEW.id
      AND (v_status = 'active' OR (v_status = 'pending' AND v_expiry > now())) THEN
     RAISE EXCEPTION 'AUTH_EMAIL_RESERVED';
+  END IF;
+
+  -- Do not permanently reserve an address merely because somebody started
+  -- an unverified signup. A live reservation by another identity is still
+  -- rejected above, including a pending administrator email change.
+  IF NEW.email_confirmed_at IS NULL THEN
+    RETURN NEW;
   END IF;
 
   INSERT INTO public.auth_email_reservations
