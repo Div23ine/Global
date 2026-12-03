@@ -146,7 +146,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $$
 DECLARE
   v_profile_id text;
 BEGIN
@@ -171,7 +171,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 
 DROP TRIGGER IF EXISTS auth_users_sync_profile_email ON auth.users;
 CREATE TRIGGER auth_users_sync_profile_email
