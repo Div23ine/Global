@@ -1,7 +1,7 @@
 /** Customer profile endpoints (permitted-field patch and preferences). */
 import { Router } from 'express';
 import { z } from 'zod';
-import { requireAuth, subjectUserId, actorUserId } from '../middleware/auth';
+import { requireCustomerAuth, subjectUserId, actorUserId } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 import { getServiceClient, getUserClient } from '../services/supabase.service';
 import { auditAllowed } from '../services/audit.service';
@@ -10,7 +10,7 @@ import { computeFullName } from '../utils/name';
 
 export const profileRouter = Router();
 
-profileRouter.use('/profile', requireAuth);
+profileRouter.use('/profile', requireCustomerAuth);
 
 profileRouter.get('/profile', async (req, res, next) => {
   try {
