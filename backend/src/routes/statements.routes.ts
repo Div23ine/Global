@@ -1,7 +1,7 @@
 /** Statements: list, generate (idempotent upsert), download (text). */
 import { Router } from 'express';
 import { z } from 'zod';
-import { requireAuth, subjectUserId } from '../middleware/auth';
+import { requireCustomerAuth, subjectUserId } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 import { getServiceClient } from '../services/supabase.service';
 import { generateStatement, renderStatementText } from '../services/statement.service';
@@ -9,7 +9,7 @@ import { badRequest, notFound, ok } from '../utils/httpError';
 
 export const statementsRouter = Router();
 
-statementsRouter.use('/statements', requireAuth);
+statementsRouter.use('/statements', requireCustomerAuth);
 
 statementsRouter.get('/statements', async (req, res, next) => {
   try {
