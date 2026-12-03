@@ -1,7 +1,7 @@
 /** Notifications and support tickets (customer side). */
 import { Router } from 'express';
 import { z } from 'zod';
-import { requireAuth, subjectUserId, rejectIfTakeover } from '../middleware/auth';
+import { requireCustomerAuth, subjectUserId, rejectIfTakeover } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 import { supportLimiter } from '../middleware/rateLimit';
 import { getUserClient, getServiceClient } from '../services/supabase.service';
@@ -51,7 +51,7 @@ publicContactRouter.post('/contact', supportLimiter, validate(publicContactSchem
   } catch (err) { next(err); }
 });
 
-notificationsRouter.use('/notifications', requireAuth);
+notificationsRouter.use('/notifications', requireCustomerAuth);
 
 notificationsRouter.get('/notifications', async (req, res, next) => {
   try {
@@ -79,7 +79,7 @@ notificationsRouter.post('/notifications/:id/read', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-supportRouter.use('/support', requireAuth);
+supportRouter.use('/support', requireCustomerAuth);
 
 supportRouter.get('/support/tickets', async (req, res, next) => {
   try {
