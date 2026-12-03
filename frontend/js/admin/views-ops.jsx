@@ -736,7 +736,7 @@
                         MG.ui.toast('Settings updated.', 'ok');
                         reload(function (x) { return x + 1; });
                       }).catch(function (e) { setBusy(false); MG.ui.toast(MG.util.errMessage(e), 'err'); });
-                    } }, 'Save settings'))),
+                    } }, 'Save settings')))),
         h('div', { className: 'grid-side-aside' },
           h(MG.ui.Card, { title: h('h3', { className: 'panel-title' }, h(MG.ui.Icon, { name: 'info', size: 15 }), ' Read-only') },
             h('dl', { className: 'detail-grid detail-stack' },
