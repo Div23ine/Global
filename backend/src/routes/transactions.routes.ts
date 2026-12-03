@@ -1,6 +1,6 @@
 /** Customer transaction history (filters + pagination) and detail view. */
 import { Router } from 'express';
-import { requireAuth, subjectUserId } from '../middleware/auth';
+import { requireCustomerAuth, subjectUserId } from '../middleware/auth';
 import { getServiceClient, getUserClient } from '../services/supabase.service';
 import { parsePagination, pageMeta } from '../utils/pagination';
 import { badRequest, notFound, ok } from '../utils/httpError';
@@ -8,7 +8,7 @@ import { ilikeOr } from '../utils/postgrest';
 
 export const transactionsRouter = Router();
 
-transactionsRouter.use('/transactions', requireAuth);
+transactionsRouter.use('/transactions', requireCustomerAuth);
 
 transactionsRouter.get('/transactions', async (req, res, next) => {
   try {
