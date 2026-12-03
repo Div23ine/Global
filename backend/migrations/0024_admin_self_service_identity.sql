@@ -110,17 +110,32 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $$
+AS $
+DECLARE
+  v_profile_id text;
 BEGIN
   IF lower(COALESCE(OLD.email, '')) IS DISTINCT FROM lower(COALESCE(NEW.email, '')) THEN
     UPDATE public.profiles
        SET email = lower(trim(NEW.email)),
            updated_at = now()
-     WHERE supabase_user_id = NEW.id;
+     WHERE supabase_user_id = NEW.id
+     RETURNING id INTO v_profile_id;
+
+    -- Only administrator email changes are added to the admin audit trail.
+    IF v_profile_id IS NOT NULL
+       AND EXISTS (SELECT 1 FROM public.admin_users WHERE profile_id = v_profile_id) THEN
+      INSERT INTO public.audit_logs
+        (actor_id, actor_role, action, target_type, target_id, detail, result)
+      VALUES
+        (v_profile_id, 'administrator', 'admin.own_email_change_completed',
+         'admin_profile', v_profile_id,
+         jsonb_build_object('previousEmail', lower(OLD.email), 'newEmail', lower(NEW.email)),
+         'allowed');
+    END IF;
   END IF;
   RETURN NEW;
 END;
-$$;
+$;
 
 DROP TRIGGER IF EXISTS auth_users_sync_profile_email ON auth.users;
 CREATE TRIGGER auth_users_sync_profile_email
