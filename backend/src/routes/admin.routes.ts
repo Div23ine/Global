@@ -159,7 +159,7 @@ adminRouter.post('/admin/me/email-change', requireAdmin(), validate(ownAdminEmai
     await auditAllowed(req.auth!.userId, 'admin.own_email_change_requested',
       { type: 'admin_profile', id: req.auth!.userId },
       { previousEmail: profile.email, requestedEmail: newEmail, verificationRequired: true }, ctxOf(req));
-    ok(res, { pending: true, email: newEmail, expiresInMinutes: 30 },
+    ok(res, { pending: true, email: newEmail, expiresInMinutes: 1440 },
       'Verification sent. Your current email remains active until the new address is confirmed.');
   } catch (err) { next(err); }
 });
