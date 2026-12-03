@@ -1,7 +1,7 @@
 /** Customer accounts + currency activation. */
 import { Router } from 'express';
 import { z } from 'zod';
-import { requireAuth, subjectUserId, actorUserId, rejectIfTakeover } from '../middleware/auth';
+import { requireCustomerAuth, subjectUserId, actorUserId, rejectIfTakeover } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 import { getServiceClient, getUserClient } from '../services/supabase.service';
 import { getOrLoadReference, type CacheKVBinding } from '../services/cache.service';
@@ -10,7 +10,7 @@ import { badRequest, invalidState, conflict, notFound, ok } from '../utils/httpE
 
 export const accountsRouter = Router();
 
-accountsRouter.use(['/currencies', '/accounts'], requireAuth);
+accountsRouter.use(['/currencies', '/accounts'], requireCustomerAuth);
 
 /** Public (within auth) list of currencies with per-user activation flags. */
 accountsRouter.get('/currencies', async (req, res, next) => {
