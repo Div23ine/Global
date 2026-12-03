@@ -340,53 +340,6 @@
         h(MG.ui.StatCard, { icon: 'alert', tone: 'danger', label: 'Critical', value: MG.util.num(suspiciousCount), sub: 'Highlighted in the feed' }),
         h(MG.ui.StatCard, { icon: 'snowflake', tone: 'warn', label: 'Freeze tool', value: 'Ready', sub: 'Suspend via Supabase Auth' })),
 
-      h(MG.ui.Card, { title: h('h3', { className: 'panel-title' }, h(MG.ui.Icon, { name: 'user', size: 15 }), ' My Profile') },
-        h('p', { className: 'hint' }, 'Update only your administrator name here. Your email address is managed separately below.'),
-        ownProfile.loading ? h('p', { className: 'muted' }, 'Loading your profile…')
-          : ownProfile.error ? h(MG.ui.Notice, { tone: 'error', icon: 'alert' }, 'Could not load your administrator profile. Refresh and try again.')
-          : h('div', { className: 'form-grid' },
-            h('div', { className: 'field' },
-              h('label', { htmlFor: 'admin-own-first-name' }, 'First name'),
-              h('input', { id: 'admin-own-first-name', className: 'input', type: 'text', maxLength: 80,
-                value: firstName, onChange: function (e) { setFirstName(e.target.value); } })),
-            h('div', { className: 'field' },
-              h('label', { htmlFor: 'admin-own-last-name' }, 'Last name'),
-              h('input', { id: 'admin-own-last-name', className: 'input', type: 'text', maxLength: 80,
-                value: lastName, onChange: function (e) { setLastName(e.target.value); } })),
-            h('button', { className: 'btn btn-primary', type: 'button', disabled: profileBusy || !firstName.trim() || !lastName.trim(),
-              onClick: function () {
-                setProfileBusy(true);
-                MGA.api.updateOwnAdminProfile({ firstName: firstName.trim(), lastName: lastName.trim() })
-                  .then(function (result) {
-                    var p = result && (result.data || result);
-                    var fullName = (p && p.fullName) || (firstName.trim() + ' ' + lastName.trim());
-                    if (MG.auth && MG.auth.state && MG.auth.state.user) MG.auth.state.user.fullName = fullName;
-                    MG.ui.toast('Your administrator name has been updated.', 'ok');
-                  }).catch(function (e) {
-                    MG.ui.toast(MG.util.errMessage(e), 'err');
-                  }).finally(function () { setProfileBusy(false); });
-              } }, profileBusy ? 'Saving…' : 'Save name'))),
-      h(MG.ui.Card, { title: h('h3', { className: 'panel-title' }, h(MG.ui.Icon, { name: 'mail', size: 15 }), ' Change Email Address') },
-        h('p', { className: 'hint' }, 'Current email address: ', h('b', null, currentEmail || 'Loading…')),
-        h('p', { className: 'hint' }, 'We will send a confirmation link to your new address. Your current email remains active until you confirm the change. Previous addresses remain reserved to your administrator identity.'),
-        h('div', { className: 'field' },
-          h('label', { htmlFor: 'admin-own-new-email' }, 'New email address'),
-          h('input', { id: 'admin-own-new-email', className: 'input', type: 'email', autoComplete: 'email',
-            value: newEmail, placeholder: 'Enter your new email address',
-            onChange: function (e) { setNewEmail(e.target.value); } })),
-        emailNotice ? h(MG.ui.Notice, { tone: 'info', icon: 'mail' }, emailNotice) : null,
-        h('button', { className: 'btn btn-primary', type: 'button', disabled: emailBusy || !newEmail.trim() || !currentEmail,
-          onClick: function () {
-            if (!window.confirm('Send an email-change confirmation to ' + newEmail.trim() + '?')) return;
-            setEmailBusy(true); setEmailNotice('');
-            MGA.api.requestOwnAdminEmailChange(newEmail.trim()).then(function () {
-              setEmailNotice('Confirmation sent to ' + newEmail.trim() + '. Your current address will remain active until verification is complete.');
-              setNewEmail('');
-              MG.ui.toast('Email-change confirmation sent.', 'ok');
-            }).catch(function (e) {
-              MG.ui.toast(MG.util.errMessage(e), 'err');
-            }).finally(function () { setEmailBusy(false); });
-          } }, emailBusy ? 'Sending confirmation…' : 'Send confirmation')),
       h('div', { className: 'grid-side' },
         h('div', { className: 'grid-side-main' },
           h(MG.ui.Card, { title: h('h3', { className: 'panel-title' }, h(MG.ui.Icon, { name: 'shield', size: 15 }), ' Event feed') },
@@ -715,6 +668,53 @@
         icon: 'settings', title: 'Settings',
         sub: 'Platform-wide configuration. Changes apply immediately and are audit-logged.' }),
 
+      h(MG.ui.Card, { title: h('h3', { className: 'panel-title' }, h(MG.ui.Icon, { name: 'user', size: 15 }), ' My Profile') },
+        h('p', { className: 'hint' }, 'Update only your administrator name here. Your email address is managed separately below.'),
+        ownProfile.loading ? h('p', { className: 'muted' }, 'Loading your profile…')
+          : ownProfile.error ? h(MG.ui.Notice, { tone: 'error', icon: 'alert' }, 'Could not load your administrator profile. Refresh and try again.')
+          : h('div', { className: 'form-grid' },
+            h('div', { className: 'field' },
+              h('label', { htmlFor: 'admin-own-first-name' }, 'First name'),
+              h('input', { id: 'admin-own-first-name', className: 'input', type: 'text', maxLength: 80,
+                value: firstName, onChange: function (e) { setFirstName(e.target.value); } })),
+            h('div', { className: 'field' },
+              h('label', { htmlFor: 'admin-own-last-name' }, 'Last name'),
+              h('input', { id: 'admin-own-last-name', className: 'input', type: 'text', maxLength: 80,
+                value: lastName, onChange: function (e) { setLastName(e.target.value); } })),
+            h('button', { className: 'btn btn-primary', type: 'button', disabled: profileBusy || !firstName.trim() || !lastName.trim(),
+              onClick: function () {
+                setProfileBusy(true);
+                MGA.api.updateOwnAdminProfile({ firstName: firstName.trim(), lastName: lastName.trim() })
+                  .then(function (result) {
+                    var p = result && (result.data || result);
+                    var fullName = (p && p.fullName) || (firstName.trim() + ' ' + lastName.trim());
+                    if (MG.auth && MG.auth.state && MG.auth.state.user) MG.auth.state.user.fullName = fullName;
+                    MG.ui.toast('Your administrator name has been updated.', 'ok');
+                  }).catch(function (e) {
+                    MG.ui.toast(MG.util.errMessage(e), 'err');
+                  }).finally(function () { setProfileBusy(false); });
+              } }, profileBusy ? 'Saving…' : 'Save name'))),
+      h(MG.ui.Card, { title: h('h3', { className: 'panel-title' }, h(MG.ui.Icon, { name: 'mail', size: 15 }), ' Change Email Address') },
+        h('p', { className: 'hint' }, 'Current email address: ', h('b', null, currentEmail || 'Loading…')),
+        h('p', { className: 'hint' }, 'We will send a confirmation link to your new address. Your current email remains active until you confirm the change. Previous addresses remain reserved to your administrator identity.'),
+        h('div', { className: 'field' },
+          h('label', { htmlFor: 'admin-own-new-email' }, 'New email address'),
+          h('input', { id: 'admin-own-new-email', className: 'input', type: 'email', autoComplete: 'email',
+            value: newEmail, placeholder: 'Enter your new email address',
+            onChange: function (e) { setNewEmail(e.target.value); } })),
+        emailNotice ? h(MG.ui.Notice, { tone: 'info', icon: 'mail' }, emailNotice) : null,
+        h('button', { className: 'btn btn-primary', type: 'button', disabled: emailBusy || !newEmail.trim() || !currentEmail,
+          onClick: function () {
+            if (!window.confirm('Send an email-change confirmation to ' + newEmail.trim() + '?')) return;
+            setEmailBusy(true); setEmailNotice('');
+            MGA.api.requestOwnAdminEmailChange(newEmail.trim()).then(function () {
+              setEmailNotice('Confirmation sent to ' + newEmail.trim() + '. Your current address will remain active until verification is complete.');
+              setNewEmail('');
+              MG.ui.toast('Email-change confirmation sent.', 'ok');
+            }).catch(function (e) {
+              MG.ui.toast(MG.util.errMessage(e), 'err');
+            }).finally(function () { setEmailBusy(false); });
+          } }, emailBusy ? 'Sending confirmation…' : 'Send confirmation')),
       h('div', { className: 'grid-side' },
         h('div', { className: 'grid-side-main' },
           h(MG.ui.Card, { title: h('h3', { className: 'panel-title' }, h(MG.ui.Icon, { name: 'settings', size: 15 }), ' Platform settings') },
