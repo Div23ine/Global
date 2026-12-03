@@ -660,8 +660,7 @@
         }
       }
     }, [state.data]);
-    if (state.loading) return h(MG.ui.PageSkeleton, { variant: 'page' });
-    if (state.error) return h(MG.ui.ErrorPanel, { error: state.error, onRetry: function () { location.reload(); } });
+    if (state.loading && ownProfile.loading) return h(MG.ui.PageSkeleton, { variant: 'page' });
 
     return h(React.Fragment, null,
       h(MG.ui.PageHead, {
@@ -718,22 +717,26 @@
       h('div', { className: 'grid-side' },
         h('div', { className: 'grid-side-main' },
           h(MG.ui.Card, { title: h('h3', { className: 'panel-title' }, h(MG.ui.Icon, { name: 'settings', size: 15 }), ' Platform settings') },
-            h('div', { className: 'switch-row' },
-              h('label', { className: 'switch' },
-                h('input', { type: 'checkbox', checked: Boolean(maintenance),
-                  onChange: function (e) { setMaintenance(e.target.checked); } }),
-                h('span', { className: 'switch-track', 'aria-hidden': 'true' }),
-                h('span', { className: 'switch-label' }, 'Maintenance mode')),
-              h('p', { className: 'hint' }, 'Shows a maintenance notice in the customer application.')),
-            h('button', { className: 'btn btn-primary' + (busy ? ' is-busy' : ''), disabled: busy, style: { marginTop: 12 },
-              onClick: function () {
-                setBusy(true);
-                MGA.api.updateSettings({ maintenanceMode: Boolean(maintenance) }).then(function () {
-                  setBusy(false);
-                  MG.ui.toast('Settings updated.', 'ok');
-                  reload(function (x) { return x + 1; });
-                }).catch(function (e) { setBusy(false); MG.ui.toast(MG.util.errMessage(e), 'err'); });
-              } }, 'Save settings'))),
+            state.loading ? h('p', { className: 'muted' }, 'Loading platform settings…')
+              : state.error ? h(MG.ui.Notice, { tone: 'warn', icon: 'lock' },
+                  'Your administrator role does not have permission to change platform-wide settings.')
+              : h(React.Fragment, null,
+                  h('div', { className: 'switch-row' },
+                    h('label', { className: 'switch' },
+                      h('input', { type: 'checkbox', checked: Boolean(maintenance),
+                        onChange: function (e) { setMaintenance(e.target.checked); } }),
+                      h('span', { className: 'switch-track', 'aria-hidden': 'true' }),
+                      h('span', { className: 'switch-label' }, 'Maintenance mode')),
+                    h('p', { className: 'hint' }, 'Shows a maintenance notice in the customer application.')),
+                  h('button', { className: 'btn btn-primary' + (busy ? ' is-busy' : ''), disabled: busy, style: { marginTop: 12 },
+                    onClick: function () {
+                      setBusy(true);
+                      MGA.api.updateSettings({ maintenanceMode: Boolean(maintenance) }).then(function () {
+                        setBusy(false);
+                        MG.ui.toast('Settings updated.', 'ok');
+                        reload(function (x) { return x + 1; });
+                      }).catch(function (e) { setBusy(false); MG.ui.toast(MG.util.errMessage(e), 'err'); });
+                    } }, 'Save settings'))),
         h('div', { className: 'grid-side-aside' },
           h(MG.ui.Card, { title: h('h3', { className: 'panel-title' }, h(MG.ui.Icon, { name: 'info', size: 15 }), ' Read-only') },
             h('dl', { className: 'detail-grid detail-stack' },
