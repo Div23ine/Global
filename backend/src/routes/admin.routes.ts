@@ -9,6 +9,7 @@
  * Every administrative action is audit-logged.
  */
 import { Router } from 'express';
+import { createClient } from '@supabase/supabase-js';
 import { env } from '../config/env';
 import { z } from 'zod';
 import { requireAdmin, requireAuth } from '../middleware/auth';
@@ -19,7 +20,7 @@ import {
   listTakeoverHistory,
   TAKEOVER_TTL_SECONDS,
 } from '../services/takeover.service';
-import { setTakeoverCookie, clearTakeoverCookie } from '../services/session-cookie.service';
+import { setTakeoverCookie, clearTakeoverCookie, readAuthCookies } from '../services/session-cookie.service';
 import {
   listRates,
   setFxMode,
@@ -60,6 +61,107 @@ const ctxOf = (req: { admin?: { roleId: string }; ip?: string; get(h: string): s
   role: req.admin?.roleId ?? null,
   ip: req.ip,
   userAgent: req.get('user-agent'),
+});
+
+/* ------------------------------------------------ administrator own identity */
+// These endpoints are intentionally available to every authenticated admin
+// role. They only ever operate on the caller's own profile.
+adminRouter.get('/admin/me/profile', requireAdmin(), async (req, res, next) => {
+  try {
+    const db = getServiceClient();
+    const { data, error } = await db.from('profiles')
+      .select('first_name, last_name, full_name, email')
+      .eq('id', req.auth!.userId).maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!data) throw notFound('Administrator profile not found.');
+    ok(res, {
+      firstName: data.first_name || '',
+      lastName: data.last_name || '',
+      fullName: data.full_name || '',
+      email: data.email || req.auth!.email || '',
+    }, 'Administrator profile');
+  } catch (err) { next(err); }
+});
+
+const ownAdminNameSchema = z.object({
+  firstName: z.string().trim().min(1).max(80),
+  lastName: z.string().trim().min(1).max(80),
+}).strict();
+
+adminRouter.patch('/admin/me/profile', requireAdmin(), validate(ownAdminNameSchema), async (req, res, next) => {
+  try {
+    const db = getServiceClient();
+    const { data, error } = await db.rpc('update_admin_own_profile', {
+      p_user_id: req.auth!.supabaseUserId,
+      p_first_name: req.body.firstName,
+      p_last_name: req.body.lastName,
+    });
+    if (error) throw new Error(error.message);
+    await auditAllowed(req.auth!.userId, 'admin.own_profile_name_update',
+      { type: 'admin_profile', id: req.auth!.userId },
+      { fields: ['firstName', 'lastName'] }, ctxOf(req));
+    ok(res, data, 'Administrator name updated');
+  } catch (err) { next(err); }
+});
+
+const ownAdminEmailSchema = z.object({
+  email: z.string().trim().email().max(254),
+}).strict();
+
+adminRouter.post('/admin/me/email-change', requireAdmin(), validate(ownAdminEmailSchema), async (req, res, next) => {
+  try {
+    const newEmail = String(req.body.email).trim().toLowerCase();
+    const db = getServiceClient();
+    const { data: profile, error: profileError } = await db.from('profiles')
+      .select('email').eq('id', req.auth!.userId).maybeSingle();
+    if (profileError) throw new Error(profileError.message);
+    if (!profile) throw notFound('Administrator profile not found.');
+    if (String(profile.email || '').trim().toLowerCase() === newEmail) {
+      throw badRequest('That is already your current email address.');
+    }
+
+    // Reserve the requested address before sending Supabase's confirmation
+    // email. A competing signup cannot claim it during the verification window.
+    const { error: reserveError } = await db.rpc('reserve_admin_email_change', {
+      p_user_id: req.auth!.supabaseUserId,
+      p_email: newEmail,
+    });
+    if (reserveError) {
+      const message = reserveError.message || '';
+      if (/EMAIL_(ALREADY_IN_USE|RESERVED)|AUTH_EMAIL_RESERVED/.test(message)) {
+        throw badRequest('That email address is already in use or reserved.');
+      }
+      throw new Error(message);
+    }
+
+    const cookies = readAuthCookies(req);
+    if (!cookies.refreshToken) throw badRequest('Your session has expired. Sign in again before changing your email.');
+    const authClient = createClient(env.supabase.url, env.supabase.anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    });
+    const { error: sessionError } = await authClient.auth.setSession({
+      access_token: req.auth!.supabaseJwt,
+      refresh_token: cookies.refreshToken,
+    });
+    if (sessionError) throw badRequest('Your session has expired. Sign in again before changing your email.');
+
+    const redirectTo = (env.corsOrigin[0] || 'https://meridian.uk.com') + '/admin.html#/settings';
+    const { error: changeError } = await authClient.auth.updateUser(
+      { email: newEmail },
+      { emailRedirectTo: redirectTo },
+    );
+    if (changeError) {
+      // Reservation expires automatically after 30 minutes if confirmation
+      // is not completed; do not release a historical active reservation.
+      throw badRequest('Supabase could not start the email change. Check the address and try again.');
+    }
+
+    await auditAllowed(req.auth!.userId, 'admin.own_email_change_requested',
+      { type: 'admin_profile', id: req.auth!.userId },
+      { previousEmail: profile.email, requestedEmail: newEmail, verificationRequired: true }, ctxOf(req));
+    ok(res, { pending: true, email: newEmail, expiresInMinutes: 30 },
+      'Verification sent. Your current email remains active until the new address is confirmed.');
+  } catch (err) { next(err); }
 });
 
 /* ------------------------------------------------------- admin Gmail alerts */
