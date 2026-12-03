@@ -8,7 +8,7 @@ import { createClient, type User } from '@supabase/supabase-js';
 import { env, supabaseConfigured } from '../config/env';
 import { getServiceClient } from '../services/supabase.service';
 import { authLimiter } from '../middleware/rateLimit';
-import { requireAuth, requireAuthForSession } from '../middleware/auth';
+import { requireAuth, requireAuthForSession, requireCustomerAuth } from '../middleware/auth';
 import {
   assertCsrf, assertTrustedOrigin, clearSessionCookies, ensureCsrfCookie,
   readAuthCookies, setSessionCookies,
@@ -193,7 +193,14 @@ authRouter.post('/verify-otp', authLimiter, csrfGuard, async (req, res, next) =>
 });
 
 /** Return only profile details; never return access/refresh JWTs to the browser. */
-authRouter.get('/session', requireAuthForSession, async (req, res, next) => {
+authRouter.get('/session', (req, res, next) => {
+  // The customer app marks its requests explicitly. An administrator cookie
+  // must not hydrate a customer session; only a valid takeover can pass.
+  const gate = req.get('x-meridian-customer-context') === '1'
+    ? requireCustomerAuth
+    : requireAuthForSession;
+  return gate(req, res, next);
+}, async (req, res, next) => {
   try {
     const client = await getSessionClient(req);
     const { data: userResult, error: userError } = await client.auth.getUser();
