@@ -340,6 +340,53 @@
         h(MG.ui.StatCard, { icon: 'alert', tone: 'danger', label: 'Critical', value: MG.util.num(suspiciousCount), sub: 'Highlighted in the feed' }),
         h(MG.ui.StatCard, { icon: 'snowflake', tone: 'warn', label: 'Freeze tool', value: 'Ready', sub: 'Suspend via Supabase Auth' })),
 
+      h(MG.ui.Card, { title: h('h3', { className: 'panel-title' }, h(MG.ui.Icon, { name: 'user', size: 15 }), ' My Profile') },
+        h('p', { className: 'hint' }, 'Update only your administrator name here. Your email address is managed separately below.'),
+        ownProfile.loading ? h('p', { className: 'muted' }, 'Loading your profile…')
+          : ownProfile.error ? h(MG.ui.Notice, { tone: 'error', icon: 'alert' }, 'Could not load your administrator profile. Refresh and try again.')
+          : h('div', { className: 'form-grid' },
+            h('div', { className: 'field' },
+              h('label', { htmlFor: 'admin-own-first-name' }, 'First name'),
+              h('input', { id: 'admin-own-first-name', className: 'input', type: 'text', maxLength: 80,
+                value: firstName, onChange: function (e) { setFirstName(e.target.value); } })),
+            h('div', { className: 'field' },
+              h('label', { htmlFor: 'admin-own-last-name' }, 'Last name'),
+              h('input', { id: 'admin-own-last-name', className: 'input', type: 'text', maxLength: 80,
+                value: lastName, onChange: function (e) { setLastName(e.target.value); } })),
+            h('button', { className: 'btn btn-primary', type: 'button', disabled: profileBusy || !firstName.trim() || !lastName.trim(),
+              onClick: function () {
+                setProfileBusy(true);
+                MGA.api.updateOwnAdminProfile({ firstName: firstName.trim(), lastName: lastName.trim() })
+                  .then(function (result) {
+                    var p = result && (result.data || result);
+                    var fullName = (p && p.fullName) || (firstName.trim() + ' ' + lastName.trim());
+                    if (MG.auth && MG.auth.state && MG.auth.state.user) MG.auth.state.user.fullName = fullName;
+                    MG.ui.toast('Your administrator name has been updated.', 'ok');
+                  }).catch(function (e) {
+                    MG.ui.toast(MG.util.errMessage(e), 'err');
+                  }).finally(function () { setProfileBusy(false); });
+              } }, profileBusy ? 'Saving…' : 'Save name'))),
+      h(MG.ui.Card, { title: h('h3', { className: 'panel-title' }, h(MG.ui.Icon, { name: 'mail', size: 15 }), ' Change Email Address') },
+        h('p', { className: 'hint' }, 'Current email address: ', h('b', null, currentEmail || 'Loading…')),
+        h('p', { className: 'hint' }, 'We will send a confirmation link to your new address. Your current email remains active until you confirm the change. Previous addresses remain reserved to your administrator identity.'),
+        h('div', { className: 'field' },
+          h('label', { htmlFor: 'admin-own-new-email' }, 'New email address'),
+          h('input', { id: 'admin-own-new-email', className: 'input', type: 'email', autoComplete: 'email',
+            value: newEmail, placeholder: 'Enter your new email address',
+            onChange: function (e) { setNewEmail(e.target.value); } })),
+        emailNotice ? h(MG.ui.Notice, { tone: 'info', icon: 'mail' }, emailNotice) : null,
+        h('button', { className: 'btn btn-primary', type: 'button', disabled: emailBusy || !newEmail.trim() || !currentEmail,
+          onClick: function () {
+            if (!window.confirm('Send an email-change confirmation to ' + newEmail.trim() + '?')) return;
+            setEmailBusy(true); setEmailNotice('');
+            MGA.api.requestOwnAdminEmailChange(newEmail.trim()).then(function () {
+              setEmailNotice('Confirmation sent to ' + newEmail.trim() + '. Your current address will remain active until verification is complete.');
+              setNewEmail('');
+              MG.ui.toast('Email-change confirmation sent.', 'ok');
+            }).catch(function (e) {
+              MG.ui.toast(MG.util.errMessage(e), 'err');
+            }).finally(function () { setEmailBusy(false); });
+          } }, emailBusy ? 'Sending confirmation…' : 'Send confirmation')),
       h('div', { className: 'grid-side' },
         h('div', { className: 'grid-side-main' },
           h(MG.ui.Card, { title: h('h3', { className: 'panel-title' }, h(MG.ui.Icon, { name: 'shield', size: 15 }), ' Event feed') },
@@ -628,6 +675,24 @@
     var state = MG.ui.useAsync(function () { return MGA.api.settings(); }, [_r[0]]);
     var _m = React.useState(null); var maintenance = _m[0]; var setMaintenance = _m[1];
     var _b = React.useState(false); var busy = _b[0]; var setBusy = _b[1];
+
+    // Personal identity is separate from platform-wide settings.
+    var ownProfile = MG.ui.useAsync(function () { return MGA.api.ownAdminProfile(); }, [_r[0]]);
+    var _fn = React.useState(''); var firstName = _fn[0]; var setFirstName = _fn[1];
+    var _ln = React.useState(''); var lastName = _ln[0]; var setLastName = _ln[1];
+    var _email = React.useState(''); var currentEmail = _email[0]; var setCurrentEmail = _email[1];
+    var _newEmail = React.useState(''); var newEmail = _newEmail[0]; var setNewEmail = _newEmail[1];
+    var _profileBusy = React.useState(false); var profileBusy = _profileBusy[0]; var setProfileBusy = _profileBusy[1];
+    var _emailBusy = React.useState(false); var emailBusy = _emailBusy[0]; var setEmailBusy = _emailBusy[1];
+    var _emailNotice = React.useState(''); var emailNotice = _emailNotice[0]; var setEmailNotice = _emailNotice[1];
+
+    React.useEffect(function () {
+      var p = ownProfile.data && (ownProfile.data.data || ownProfile.data);
+      if (!p || typeof p !== 'object') return;
+      setFirstName(p.firstName || '');
+      setLastName(p.lastName || '');
+      setCurrentEmail(p.email || '');
+    }, [ownProfile.data]);
     // http.get returns { data, meta, message } — never treat the envelope as an array.
     React.useEffect(function () {
       if (state.data && maintenance === null) {
