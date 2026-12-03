@@ -173,6 +173,14 @@ BEGIN
     RAISE EXCEPTION 'EMAIL_ALREADY_IN_USE';
   END IF;
 
+  IF EXISTS (
+    SELECT 1 FROM public.profiles
+     WHERE lower(trim(email)) = v_email
+       AND supabase_user_id IS DISTINCT FROM p_user_id
+  ) THEN
+    RAISE EXCEPTION 'EMAIL_ALREADY_IN_USE';
+  END IF;
+
   SELECT owner_user_id, status, expires_at
     INTO v_owner, v_status, v_expiry
     FROM public.auth_email_reservations
