@@ -82,6 +82,25 @@ async function findAdminUser(userId: string): Promise<boolean> {
   return Boolean(admin);
 }
 
+async function findAdminUserByEmail(email: string): Promise<boolean> {
+  const db = getServiceClient();
+  const { data: profile, error: profileError } = await db.from('profiles')
+    .select('id, status, email').ilike('email', email).maybeSingle();
+  if (profileError) throw new Error(profileError.message);
+  if (!profile || profile.status !== 'active' ||
+      String(profile.email || '').trim().toLowerCase() !== email) return false;
+  const { data: admin, error } = await db.from('admin_users')
+    .select('profile_id').eq('profile_id', profile.id).maybeSingle();
+  if (error) throw new Error(error.message);
+  return Boolean(admin);
+}
+
+function loginContext(value: unknown): 'customer' | 'admin' {
+  if (value === undefined || value === 'customer') return 'customer';
+  if (value === 'admin') return 'admin';
+  throw badRequest('Invalid sign-in context.');
+}
+
 /** Create a CSRF nonce. Browser code receives the nonce in JSON, not cookies. */
 authRouter.get('/csrf', trustedOrigin, (req, res) => {
   const existing = readAuthCookies(req).csrfToken;
@@ -94,7 +113,18 @@ authRouter.post('/otp', authLimiter, csrfGuard, async (req, res, next) => {
   try {
     const body = (req.body || {}) as Record<string, unknown>;
     const email = requireEmail(body.email);
+    const context = loginContext(body.context);
     const shouldCreateUser = body.shouldCreateUser === true;
+    if (shouldCreateUser && context !== 'customer') {
+      throw badRequest('Administrator accounts cannot be registered through the customer sign-up flow.');
+    }
+    const isAdmin = await findAdminUserByEmail(email);
+    if (context === 'admin' && !isAdmin) {
+      throw unauthenticated('This email is not authorized for the administrator console.');
+    }
+    if (context === 'customer' && isAdmin) {
+      throw badRequest('This is an administrator account. Sign in through the administrator console.');
+    }
     let metadata: Record<string, unknown> | undefined;
     if (shouldCreateUser) {
       const candidate = body.data;
@@ -117,6 +147,7 @@ authRouter.post('/verify-otp', authLimiter, csrfGuard, async (req, res, next) =>
   try {
     const body = (req.body || {}) as Record<string, unknown>;
     const email = requireEmail(body.email);
+    const context = loginContext(body.context);
     const token = typeof body.token === 'string' ? body.token.replace(/\s+/g, '') : '';
     if (!/^\d{6}$/.test(token)) throw badRequest('Enter the six-digit email code.');
     const password = body.password;
@@ -129,6 +160,14 @@ authRouter.post('/verify-otp', authLimiter, csrfGuard, async (req, res, next) =>
     const { data, error } = await client.auth.verifyOtp({ email, token, type: 'email' });
     if (error || !data.session || !data.user) {
       throw unauthenticated('The verification code is invalid or expired. Request a new code.');
+    }
+
+    const isAdminIdentity = await findAdminUser(data.user.id);
+    if (context === 'admin' && !isAdminIdentity) {
+      throw unauthenticated('This account is not authorized for the administrator console.');
+    }
+    if (context === 'customer' && isAdminIdentity) {
+      throw unauthenticated('Administrator accounts cannot sign in to the customer application.');
     }
 
     let session = data.session;
