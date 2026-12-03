@@ -230,7 +230,7 @@ BEGIN
 
   INSERT INTO public.auth_email_reservations
     (email_normalized, owner_user_id, status, expires_at)
-  VALUES (v_email, p_user_id, 'pending', now() + interval '30 minutes')
+  VALUES (v_email, p_user_id, 'pending', now() + interval '24 hours')
   ON CONFLICT (email_normalized) DO UPDATE
     SET owner_user_id = EXCLUDED.owner_user_id,
         status = 'pending',
