@@ -670,7 +670,7 @@
       h(MG.ui.Card, { title: h('h3', { className: 'panel-title' }, h(MG.ui.Icon, { name: 'user', size: 15 }), ' My Profile') },
         h('p', { className: 'hint' }, 'Update only your administrator name here. Your email address is managed separately below.'),
         ownProfile.loading ? h('p', { className: 'muted' }, 'Loading your profile…')
-          : ownProfile.error ? h(MG.ui.Notice, { tone: 'error', icon: 'alert' }, 'Could not load your administrator profile. Refresh and try again.')
+          : ownProfile.error ? h(MG.ui.Notice, { tone: 'danger', icon: 'alert' }, 'Could not load your administrator profile. Refresh and try again.')
           : h('div', { className: 'form-grid' },
             h('div', { className: 'field' },
               h('label', { htmlFor: 'admin-own-first-name' }, 'First name'),
