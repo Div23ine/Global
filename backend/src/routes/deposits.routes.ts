@@ -2,7 +2,7 @@
 import { Router } from 'express';
 import type { Request } from 'express';
 import { z } from 'zod';
-import { requireAuth, subjectUserId, rejectIfTakeover } from '../middleware/auth';
+import { requireCustomerAuth, subjectUserId, rejectIfTakeover } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 import { depositLimiter } from '../middleware/rateLimit';
 import { getServiceClient } from '../services/supabase.service';
@@ -35,7 +35,7 @@ const createSchema = z.object({
   notes: z.string().max(500).optional(),
 }).strict();
 
-depositsRouter.post('/deposits', requireAuth, rejectIfTakeover('takeover.block.deposit_create'), depositLimiter, validate(createSchema), async (req, res, next) => {
+depositsRouter.post('/deposits', requireCustomerAuth, rejectIfTakeover('takeover.block.deposit_create'), depositLimiter, validate(createSchema), async (req, res, next) => {
   try {
     const deposit = await createDeposit(
       subjectUserId(req),
@@ -63,7 +63,7 @@ depositsRouter.post('/deposits', requireAuth, rejectIfTakeover('takeover.block.d
   } catch (err) { next(err); }
 });
 
-depositsRouter.get('/deposits', requireAuth, async (req, res, next) => {
+depositsRouter.get('/deposits', requireCustomerAuth, async (req, res, next) => {
   try {
     const p = parsePagination(req.query as Record<string, unknown>);
     const db = getServiceClient();
@@ -82,7 +82,7 @@ depositsRouter.get('/deposits', requireAuth, async (req, res, next) => {
 });
 
 
-depositsRouter.get('/deposits/policy', requireAuth, async (req, res, next) => {
+depositsRouter.get('/deposits/policy', requireCustomerAuth, async (req, res, next) => {
   try {
     const currency = String(req.query.currency || 'USD').toUpperCase();
     const userId = subjectUserId(req);
@@ -119,7 +119,7 @@ depositsRouter.get('/deposits/policy', requireAuth, async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-depositsRouter.get('/deposits/:reference', requireAuth, async (req, res, next) => {
+depositsRouter.get('/deposits/:reference', requireCustomerAuth, async (req, res, next) => {
   try {
     const reference = String(req.params.reference);
     const db = getServiceClient();
@@ -135,7 +135,7 @@ depositsRouter.get('/deposits/:reference', requireAuth, async (req, res, next) =
   } catch (err) { next(err); }
 });
 
-depositsRouter.post('/deposits/:reference/cancel', requireAuth, rejectIfTakeover('takeover.block.deposit_cancel'), async (req, res, next) => {
+depositsRouter.post('/deposits/:reference/cancel', requireCustomerAuth, rejectIfTakeover('takeover.block.deposit_cancel'), async (req, res, next) => {
   try {
     const reference = String(req.params.reference);
     const result = await cancelDeposit(subjectUserId(req), reference, {
@@ -151,7 +151,7 @@ const reportSchema = z.object({
   receiptUrl: z.string().url().max(500).optional(),
 }).strict();
 
-depositsRouter.post('/deposits/:reference/report-payment', requireAuth, rejectIfTakeover('takeover.block.deposit_report'), depositLimiter, validate(reportSchema), async (req, res, next) => {
+depositsRouter.post('/deposits/:reference/report-payment', requireCustomerAuth, rejectIfTakeover('takeover.block.deposit_report'), depositLimiter, validate(reportSchema), async (req, res, next) => {
   try {
     const reference = String(req.params.reference);
     const deposit = await reportPayment(
