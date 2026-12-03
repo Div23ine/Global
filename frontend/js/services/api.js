@@ -122,6 +122,9 @@
     revokeRole: function (profileId) { return http.post('/admin/roles/revoke', { profileId: profileId }); },
     audit: function (filters) { return http.get('/admin/audit' + qs(filters)); },
     settings: function () { return http.get('/admin/settings'); },
+    ownAdminProfile: function () { return http.get('/admin/me/profile'); },
+    updateOwnAdminProfile: function (patch) { return http.patch('/admin/me/profile', patch); },
+    requestOwnAdminEmailChange: function (email) { return http.post('/admin/me/email-change', { email: email }); },
     updateSettings: function (patch) { return http.patch('/admin/settings', patch); },
     takeoverStart: function (targetUserId, reason) {
       return http.post('/admin/takeover/start', { targetUserId: targetUserId, reason: reason });
