@@ -52,7 +52,7 @@ export function setJwtVerifierForTests(value: VerifyJwt | null): void {
   verifier = value ?? ((header, options) => verifySupabaseAccessToken(header, options));
 }
 
-function authentication(enforceAal2: boolean) {
+function authentication(enforceAal2: boolean, customerOnly = false) {
   return async function requireAuthMode(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const cookies = readAuthCookies(req);
@@ -159,6 +159,28 @@ function authentication(enforceAal2: boolean) {
           throw forbidden('State-changing actions are disabled during an account takeover session.');
         }
       }
+
+      // Customer routes are a separate security boundary. An administrator
+      // may only read customer-scoped data through a valid, server-issued
+      // takeover session; possessing a normal Supabase session is not enough.
+      if (customerOnly) {
+        const { data: adminIdentity, error: adminIdentityError } = await db
+          .from('admin_users')
+          .select('profile_id')
+          .eq('profile_id', profile.id)
+          .maybeSingle();
+        if (adminIdentityError) throw new Error(adminIdentityError.message);
+        if (adminIdentity && !req.takeover) {
+          await auditDenied(
+            String(profile.id),
+            'customer.access',
+            'Administrator identity attempted to access customer routes without an active takeover',
+            undefined,
+            { ip: req.ip, userAgent: req.get('user-agent') },
+          );
+          throw forbidden('Administrator accounts cannot sign in to the customer application. Use the administrator console and authorized account takeover.');
+        }
+      }
       next();
     } catch (error) {
       next(error);
@@ -168,6 +190,8 @@ function authentication(enforceAal2: boolean) {
 
 /** Standard API gate: requires AAL2 where a customer enrolled TOTP. */
 export const requireAuth = authentication(true);
+/** Customer-only API gate; administrator identities require valid takeover. */
+export const requireCustomerAuth = authentication(true, true);
 /** Only session/MFA routes may use AAL1 to finish a pending second factor. */
 export const requireAuthForSession = authentication(false);
 
