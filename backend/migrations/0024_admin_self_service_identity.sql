@@ -146,7 +146,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $ 
+AS $
 DECLARE
   v_profile_id text;
 BEGIN
